@@ -1,0 +1,24 @@
+time,status,question,sql,answer
+2026-12-09T20:24:34,ok,إجمالي المدفوعات اللي اتدفعت بكارت؟,SELECT SUM(Amount) FROM Payment WHERE Payment_method = 'Credit Card',الإجابة: None
+2026-12-09T20:25:20,ok,إجمالي المدفوعات اللي اتدفعت كاش؟,SELECT SUM(Amount) FROM Payment WHERE Payment_method = 'Cash',الإجابة: 13563822.51
+2026-12-09T20:25:38,ok,إيه أغلى سعر غرفة في الليلة؟,SELECT MAX(Price_per_night) FROM Room,الإجابة: 9945.87
+2026-12-09T20:25:56,ok,كام غرفة فاضية عندنا؟,"SELECT COUNT(*) 
+FROM Room 
+WHERE Room_status = 'Available'",الإجابة: 5293
+2026-12-09T20:26:16,ok,كام غرفة فاضية عندنا في فرع القاهره؟,"SELECT COUNT(r.Room_id) AS Available_Rooms_Count
+FROM Room r
+JOIN Hotel h ON r.Hotel_id = h.Hotel_id
+WHERE h.City = 'Cairo' AND r.Room_status = 'Available'",الإجابة: 278
+2026-12-09T20:37:51,ok,كام حجز في القاهرة؟,"SELECT COUNT(DISTINCT r.Reservation_id) AS reservation_count
+FROM Reservation r
+JOIN Reservation_Room rr ON r.Reservation_id = rr.Reservation_id
+JOIN Room rm ON rr.Room_id = rm.Room_id
+JOIN Hotel h ON rm.Hotel_id = h.Hotel_id
+WHERE h.City = 'Cairo'",الإجابة: 363
+2026-12-09T21:11:15,ok,How many cancelled reservations are in cairo?,"SELECT COUNT(DISTINCT r.Reservation_id)
+FROM Reservation r
+JOIN Reservation_Room rr ON r.Reservation_id = rr.Reservation_id
+JOIN Room ro ON rr.Room_id = ro.Room_id
+JOIN Hotel h ON ro.Hotel_id = h.Hotel_id
+WHERE r.Reservation_status = 'Cancelled' 
+  AND h.City = 'Cairo'",Answer: 51
