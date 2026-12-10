@@ -51,17 +51,66 @@ def _friendly_error(exc):
 
 
 def get_connection():
-    return pyodbc.connect(
+    server = os.environ.get("DB_SERVER")
+    database = os.environ.get("DB_NAME")
+    user = os.environ.get("DB_USER")
+    password = os.environ.get("DB_PASSWORD")
+
+    missing = [
+        name
+        for name, value in (
+            ("DB_SERVER", server),
+            ("DB_NAME", database),
+            ("DB_USER", user),
+            ("DB_PASSWORD", password),
+        )
+        if not value
+    ]
+
+    if missing:
+        raise RuntimeError(
+            "Missing database settings in .env: " + ", ".join(missing)
+        )
+
+    connection_string = (
         "DRIVER={ODBC Driver 18 for SQL Server};"
-        f"SERVER={os.getenv('DB_SERVER')};"
-        f"DATABASE={os.getenv('DB_NAME')};"
-        f"UID={os.getenv('DB_USER')};"
-        f"PWD={os.getenv('DB_PASSWORD')};"
+        f"SERVER={server};"
+        f"DATABASE={database};"
         "TrustServerCertificate=yes;"
+        "APP=hotel-text-to-sql;"
     )
+
+    try:
+        return pyodbc.connect(
+            connection_string,
+            uid=user,
+            pwd=password,
+            timeout=5,
+            autocommit=True,
+        )
+    except pyodbc.Error as err:
+        raise RuntimeError(
+            f"Cannot connect to SQL Server at {server}/{database}: {err}"
+        ) from err
 
 
 def run_query(sql, max_rows=MAX_ROWS):
+    sql = sql.strip()
+
+    if (
+        not sql.upper().startswith(("SELECT", "WITH"))
+        or ";" in sql[:-1]
+    ):
+        raise ValueError(
+            "run_query only accepts a single SELECT statement"
+        )
+
+    cap = (
+        max_rows
+        if isinstance(max_rows, int) and 1 <= max_rows <= MAX_ROWS
+        else MAX_ROWS
+    )
+
     try:
         conn = get_connection()
     except pyodbc.Error as exc:
@@ -71,14 +120,26 @@ def run_query(sql, max_rows=MAX_ROWS):
     try:
         conn.timeout = QUERY_TIMEOUT
         cur = conn.cursor()
+
+        cur.execute(f"SET ROWCOUNT {cap}")
         cur.execute(sql)
+
+        if cur.description is None:
+            return [], []
+
         columns = [d[0] for d in cur.description]
-        rows = cur.fetchmany(max_rows)
+        rows = cur.fetchmany(cap)
+
         return columns, rows
-    except pyodbc.Error as exc:
-        logger.error("Database query failed: %s", exc)
-        raise _friendly_error(exc) from exc
+
+    except pyodbc.Error as err:
+        raise RuntimeError(f"Query failed: {err}") from err
+
     finally:
+        try:
+            conn.rollback()
+        except Exception:
+            pass
         conn.close()
 
 
@@ -86,7 +147,7 @@ def health_check():
     """Return (True, message) if a simple connection works, else (False, message)."""
     try:
         conn = get_connection()
-    except pyodbc.Error as exc:
+    except (pyodbc.Error, RuntimeError) as exc:
         logger.error("Health check: connection failed: %s", exc)
         return False, MSG_UNREACHABLE
 
