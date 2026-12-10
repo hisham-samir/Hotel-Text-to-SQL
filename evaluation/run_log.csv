@@ -22,3 +22,103 @@ JOIN Room ro ON rr.Room_id = ro.Room_id
 JOIN Hotel h ON ro.Hotel_id = h.Hotel_id
 WHERE r.Reservation_status = 'Cancelled' 
   AND h.City = 'Cairo'",Answer: 51
+2026-12-10T20:13:30,ok,كام حجز في القاهره ؟,"SELECT COUNT(DISTINCT T1.Reservation_id) 
+FROM Reservation AS T1 
+JOIN Reservation_Room AS T2 ON T1.Reservation_id = T2.Reservation_id 
+JOIN Room AS T3 ON T2.Room_id = T3.Room_id 
+JOIN Hotel AS T4 ON T3.Hotel_id = T4.Hotel_id 
+WHERE T4.City = 'Cairo'",الإجابة: 363
+2026-12-10T20:13:48,ok,طب كام حجز اتلغى ؟,"SELECT COUNT(DISTINCT T1.Reservation_id) 
+FROM Reservation AS T1 
+JOIN Reservation_Room AS T2 ON T1.Reservation_id = T2.Reservation_id 
+JOIN Room AS T3 ON T2.Room_id = T3.Room_id 
+JOIN Hotel AS T4 ON T3.Hotel_id = T4.Hotel_id 
+WHERE T4.City = 'Cairo' AND T1.Reservation_status = 'Cancelled'",الإجابة: 51
+2026-12-10T20:14:40,ok,طب في فرع فيه اكتر من كده ؟,"SELECT TOP 1 T4.Hotel_name 
+FROM Reservation AS T1 
+JOIN Reservation_Room AS T2 ON T1.Reservation_id = T2.Reservation_id 
+JOIN Room AS T3 ON T2.Room_id = T3.Room_id 
+JOIN Hotel AS T4 ON T3.Hotel_id = T4.Hotel_id 
+GROUP BY T4.Hotel_id, T4.Hotel_name 
+HAVING COUNT(DISTINCT T1.Reservation_id) > (
+    SELECT COUNT(DISTINCT T1.Reservation_id) 
+    FROM Reservation AS T1 
+    JOIN Reservation_Room AS T2 ON T1.Reservation_id = T2.Reservation_id 
+    JOIN Room AS T3 ON T2.Room_id = T3.Room_id 
+    JOIN Hotel AS T4 ON T3.Hotel_id = T4.Hotel_id 
+    WHERE T4.City = 'Cairo'
+)",مفيش بيانات مطابقة للسؤال ده.
+2026-12-10T20:15:17,ok,اقصد هل في فرع فيه حجوزات ملغيه اكتر من القاهره ؟,"SELECT TOP 1 T4.Hotel_name 
+FROM Reservation AS T1 
+JOIN Reservation_Room AS T2 ON T1.Reservation_id = T2.Reservation_id 
+JOIN Room AS T3 ON T2.Room_id = T3.Room_id 
+JOIN Hotel AS T4 ON T3.Hotel_id = T4.Hotel_id 
+WHERE T1.Reservation_status = 'Cancelled' 
+GROUP BY T4.Hotel_id, T4.Hotel_name 
+HAVING COUNT(DISTINCT T1.Reservation_id) > (
+    SELECT COUNT(DISTINCT T1.Reservation_id)     FROM Reservation AS T1 
+    JOIN Reservation_Room AS T2 ON T1.Reservation_id = T2.Reservation_id 
+    JOIN Room AS T3 ON T2.Room_id = T3.Room_id 
+    JOIN Hotel AS T4 ON T3.Hotel_id = T4.Hotel_id 
+    WHERE T4.City = 'Cairo' AND T1.Reservation_status = 'Cancelled'
+)",مفيش بيانات مطابقة للسؤال ده.
+2026-12-10T20:16:36,ok,طب ايه اكتر فرع عمل حجوزات الشهر اللي فات ؟,"SELECT TOP 1 T4.Hotel_name 
+FROM Reservation AS T1 
+JOIN Reservation_Room AS T2 ON T1.Reservation_id = T2.Reservation_id 
+JOIN Room AS T3 ON T2.Room_id = T3.Room_id 
+JOIN Hotel AS T4 ON T3.Hotel_id = T4.Hotel_id 
+WHERE T1.Booking_date >= DATEADD(month, DATEDIFF(month, 0, GETDATE()) - 1, 0)
+  AND T1.Booking_date < DATEADD(month, DATEDIFF(month, 0, GETDATE()), 0)
+GROUP BY T4.Hotel_id, T4.Hotel_name 
+ORDER BY COUNT(DISTINCT T1.Reservation_id) DESC",الإجابة: Horizon Tower Aswan
+2026-12-10T20:23:05,ok,كام فندق عندنا في القاهرة؟,SELECT COUNT(DISTINCT Hotel_id) FROM Hotel WHERE City = 'Cairo',الإجابة: 9
+2026-12-10T20:23:16,ok,وكام غرفة فيهم؟,"SELECT COUNT(DISTINCT T1.Room_id) 
+FROM Room AS T1 
+JOIN Hotel AS T2 ON T1.Hotel_id = T2.Hotel_id 
+WHERE T2.City = 'Cairo'",الإجابة: 334
+2026-12-10T20:23:25,ok,وأي فندق فيهم عنده أعلى سعر لليلة؟,"SELECT TOP 1 T2.Hotel_name 
+FROM Room AS T1 
+JOIN Hotel AS T2 ON T1.Hotel_id = T2.Hotel_id 
+WHERE T2.City = 'Cairo' 
+ORDER BY T1.Price_per_night DESC",الإجابة: Sunset Resort & Spa Cairo
+2026-12-10T20:23:39,ok,أكتر مدينة فيها إلغاء؟,"SELECT TOP 1 T2.City 
+FROM Reservation AS T1 
+JOIN Reservation_Room AS T3 ON T1.Reservation_id = T3.Reservation_id 
+JOIN Room AS T4 ON T3.Room_id = T4.Room_id 
+JOIN Hotel AS T2 ON T4.Hotel_id = T2.Hotel_id 
+WHERE T1.Reservation_status = 'Cancelled' 
+GROUP BY T2.City 
+ORDER BY COUNT(DISTINCT T1.Reservation_id) DESC",الإجابة: Mansoura
+2026-12-10T20:23:58,ok,وفرق كام بينها وبين القاهرة؟,"SELECT 
+    (SELECT TOP 1 COUNT(DISTINCT T1.Reservation_id) 
+     FROM Reservation AS T1 
+     JOIN Reservation_Room AS T3 ON T1.Reservation_id = T3.Reservation_id 
+     JOIN Room AS T4 ON T3.Room_id = T4.Room_id 
+     JOIN Hotel AS T2 ON T4.Hotel_id = T2.Hotel_id 
+     WHERE T1.Reservation_status = 'Cancelled' 
+     GROUP BY T2.City 
+     ORDER BY COUNT(DISTINCT T1.Reservation_id) DESC) 
+    - 
+    (SELECT COUNT(DISTINCT T1.Reservation_id) 
+     FROM Reservation AS T1 
+     JOIN Reservation_Room AS T3 ON T1.Reservation_id = T3.Reservation_id 
+     JOIN Room AS T4 ON T3.Room_id = T4.Room_id 
+     JOIN Hotel AS T2 ON T4.Hotel_id = T2.Hotel_id 
+     WHERE T1.Reservation_status = 'Cancelled' AND T2.City = 'Cairo')",الإجابة: 36
+2026-12-10T20:26:36,ok,كام فندق 5 نجوم بره مصر؟ ,SELECT COUNT(Hotel_id) FROM Hotel WHERE Star_rating = 5 AND Country <> 'Egypt',الإجابة: 1
+2026-12-10T20:27:05,ok,واسمه ايه الفندق ؟,SELECT Hotel_name FROM Hotel WHERE Star_rating = 5 AND Country <> 'Egypt',الإجابة: Plaza Beach Resort Dubai
+2026-12-10T20:27:41,ok,كام حجز مدته أطول من أسبوع؟ ,"SELECT COUNT(DISTINCT Reservation_id) FROM Reservation WHERE DATEDIFF(day, Check_in_date, Check_out_date) > 7",الإجابة: 0
+2026-12-10T20:28:09,ok,إيه أقل فندق في عدد الحجوزات؟كام حجز مدته أطول من أسبوع؟ ,"SELECT TOP 1 h.Hotel_name, COUNT(DISTINCT r.Reservation_id) AS Reservation_count
+FROM Hotel h
+JOIN Room ro ON h.Hotel_id = ro.Hotel_id
+JOIN Reservation_Room rr ON ro.Room_id = rr.Room_id
+JOIN Reservation r ON rr.Reservation_id = r.Reservation_id
+GROUP BY h.Hotel_id, h.Hotel_name
+ORDER BY COUNT(DISTINCT r.Reservation_id) ASC",أقل فندق في عدد الحجوزات هو Coral Beach Resort Fayoum بـ 6 حجوزات. وبالنسبة لعدد الحجوزات التي مدتها أطول من أسبوع، فلا توجد بيانات متاحة في النتائج للإجابة عن ذلك.
+2026-12-10T20:29:54,ok,إيه أقل فندق في عدد الحجوزات؟ ,"SELECT TOP 1 h.Hotel_name, COUNT(DISTINCT r.Reservation_id) AS Reservation_count
+FROM Hotel h
+JOIN Room ro ON h.Hotel_id = ro.Hotel_id
+JOIN Reservation_Room rr ON ro.Room_id = rr.Room_id
+JOIN Reservation r ON rr.Reservation_id = r.Reservation_id
+GROUP BY h.Hotel_id, h.Hotel_name
+ORDER BY COUNT(DISTINCT r.Reservation_id) ASC",أقل فندق في عدد الحجوزات هو Coral Beach Resort Fayoum بـ 6 حجوزات.
