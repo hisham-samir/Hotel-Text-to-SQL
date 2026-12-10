@@ -133,14 +133,18 @@ def run_query(sql, max_rows=MAX_ROWS):
         return columns, rows
 
     except pyodbc.Error as err:
-        raise RuntimeError(f"Query failed: {err}") from err
+        raise _friendly_error(err) from err
 
     finally:
         try:
             conn.rollback()
         except Exception:
             pass
-        conn.close()
+
+        try:
+            conn.close()
+        except pyodbc.Error:
+            pass
 
 
 def health_check():
