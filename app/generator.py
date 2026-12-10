@@ -17,6 +17,10 @@ prompt = ChatPromptTemplate.from_template(
     "Text values in the database are in English, for example City = 'Cairo'. "
     "If the question is in Arabic, translate names to English.\n"
     "When counting reservations, use COUNT(DISTINCT Reservation_id).\n"
+
+    "When the question compares two things, compare them at the same level: a hotel with other hotels, or a city with other cities, never one hotel with a whole city.\n"
+    "Compute both sides of a comparison the same way, using the same tables and the same filters.\n"
+    "Use only the table and column names exactly as they appear in the schema above. Never invent a table name or a column name.\n"
     "When the new question continues a previous one, reuse the most recent previous SQL as a "
     "starting point and change only what the new question changes.\n"
     "If the new question is unrelated to the previous one, ignore the previous SQL "
@@ -43,13 +47,18 @@ def format_history(history):
 
 
 def generate_sql(question, history=None):
-    schema = get_schema()
+    try:
+        schema = get_schema()
+        allowed = get_allowed_values()
+    except Exception as error:
+        raise RuntimeError(f"Could not read the database schema: {error}") from error
+
     schema_text = "\n".join(
         f"{name}({', '.join(cols)})" for name, cols in schema.items()
     )
-    allowed = get_allowed_values()
     values_text = "\n".join(
-        f"{column}: {', '.join(vals)}" for column, vals in allowed.items()
+        f"{column}: {', '.join(str(value) for value in vals)}"
+        for column, vals in allowed.items()
     )
     inputs = {
         "schema": schema_text,

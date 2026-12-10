@@ -1,5 +1,6 @@
 import logging
 import os
+import re
 from dotenv import load_dotenv
 import pyodbc
 
@@ -98,18 +99,42 @@ def get_connection():
             f"Cannot connect to SQL Server at {server}/{database}: {err}"
         ) from err
 
+_BANNED_IN_READ_QUERY = re.compile(
+    r"\b(INSERT|UPDATE|DELETE|MERGE|DROP|ALTER|CREATE|TRUNCATE|"
+    r"EXEC|EXECUTE|GRANT|REVOKE|INTO|BULK)\b",
+    re.IGNORECASE,
+)
+_STRING_LITERAL = re.compile(r"'(?:[^']|'')*'")
+
+
+def _read_only_problem(sql):
+    scan = _STRING_LITERAL.sub("''", sql)
+    scan = re.sub(r"--[^\n]*", " ", scan)
+    scan = re.sub(r"/\*.*?\*/", " ", scan, flags=re.DOTALL).strip()
+
+    if ";" in scan.rstrip(";"):
+        return "it contains more than one statement"
+
+    scan = scan.rstrip(";").strip()
+
+    if not re.match(r"(SELECT|WITH)\b", scan, re.IGNORECASE):
+        return "it does not start with SELECT or WITH"
+
+    match = _BANNED_IN_READ_QUERY.search(scan)
+    if match:
+        return f"it contains {match.group(1).upper()}"
+    return None
+
 
 def run_query(sql, max_rows=MAX_ROWS):
     sql = sql.strip()
 
-    if (
-        not sql.upper().startswith(("SELECT", "WITH"))
-        or ";" in sql[:-1]
-    ):
+    problem = _read_only_problem(sql)
+    if problem:
         raise ValueError(
-            "run_query only accepts a single SELECT statement"
+            f"run_query only accepts a single SELECT statement: {problem}"
         )
-
+    
     cap = (
         max_rows
         if isinstance(max_rows, int) and 1 <= max_rows <= MAX_ROWS
