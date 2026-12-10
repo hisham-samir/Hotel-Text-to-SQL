@@ -8,6 +8,11 @@ load_dotenv()
 MAX_ROWS = 100
 QUERY_TIMEOUT = 10
 
+
+class _ConnectError(RuntimeError):
+    pass
+
+
 logger = logging.getLogger(__name__)
 
 MSG_UNREACHABLE = (
@@ -89,7 +94,7 @@ def get_connection():
             autocommit=True,
         )
     except pyodbc.Error as err:
-        raise RuntimeError(
+        raise _ConnectError(
             f"Cannot connect to SQL Server at {server}/{database}: {err}"
         ) from err
 
@@ -113,7 +118,7 @@ def run_query(sql, max_rows=MAX_ROWS):
 
     try:
         conn = get_connection()
-    except pyodbc.Error as exc:
+    except _ConnectError as exc:
         logger.error("Database connection failed: %s", exc)
         raise DatabaseError(MSG_UNREACHABLE) from exc
 
@@ -163,7 +168,10 @@ def health_check():
         logger.error("Health check: test query failed: %s", exc)
         return False, str(_friendly_error(exc))
     finally:
-        conn.close()
+        try:
+            conn.close()
+        except pyodbc.Error:
+            pass
 
 
 if __name__ == "__main__":
