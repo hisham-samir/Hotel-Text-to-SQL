@@ -27,11 +27,14 @@ st.set_page_config(page_title="اسأل داتابيز الفندق", page_icon=
 st.title("اسأل داتابيز الفندق")
 st.caption("اكتب سؤالك بالعربي. البرنامج يحوّله SQL، يتأكد إنه آمن، ينفّذه، ويرجعلك الإجابة.")
 
+if "history" not in st.session_state:
+    st.session_state["history"] = []
+
 question = st.text_input("سؤالك", placeholder="مثال: كام حجز في القاهرة؟")
 
 if st.button("اسأل") and question.strip():
     with st.spinner("بيفكر..."):
-        sql = generate_sql(question)
+        sql = generate_sql(question, history=st.session_state["history"])
         ok, message, clean_sql = validate_sql(sql)
 
     if not ok:
@@ -47,6 +50,10 @@ if st.button("اسأل") and question.strip():
             st.code(clean_sql, language="sql")
         else:
             answer = compose_answer(question, clean_sql, columns, rows)
+            st.session_state["history"].append(
+                {"question": question, "sql": clean_sql}
+            )
+            del st.session_state["history"][:-2]
             log_run(question, clean_sql, answer, "ok")
             st.success(answer)
             st.code(clean_sql, language="sql")
