@@ -143,7 +143,7 @@ def run_query(sql, max_rows=MAX_ROWS):
 
     try:
         conn = get_connection()
-    except _ConnectError as exc:
+    except (_ConnectError, RuntimeError) as exc:
         logger.error("Database connection failed: %s", exc)
         raise DatabaseError(MSG_UNREACHABLE) from exc
 
@@ -203,6 +203,6 @@ if __name__ == "__main__":
     ok, message = health_check()
     print(ok, message)
     if ok:
-        columns, rows = run_query("SELECT COUNT(*) AS hotels FROM Hotel")
+        columns, rows = run_query("SELECT COUNT(*) AS hotels FROM dbo.vw_Hotel_Summary")
         print(columns)
         print(rows)
