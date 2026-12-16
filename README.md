@@ -1,3 +1,18 @@
+# Hotel Text-to-SQL
+
+Ask a hotel database questions in Arabic. The app turns the question into SQL,
+checks that the SQL is read-only, runs it, and answers in Arabic.
+
+## Pipeline
+
+1. `app/schema.py`     - which tables and columns the model is allowed to see
+2. `app/generator.py`  - question -> SQL (LangChain + Gemini)
+3. `app/validator.py`  - is this SQL safe to run? (SELECT only)
+4. `app/db.py`         - connection and safe execution (timeout, row cap)
+5. `app/answer.py`     - rows -> Arabic answer
+6. `app/ui.py`         - Streamlit page
+7. `evaluation/`       - questions with known answers, and the scoring script
+
 ## Requirements
 
 - Python 3.11 or newer. The current releases of `streamlit`, `pyodbc` and `langchain-google-genai` all require 3.11+.
@@ -31,7 +46,7 @@ conda works too: `conda create -n hotel-tsql python=3.12`, then `conda activate 
 
 ## Environment
 
-Create a file named `.env` in the repo root. It is git-ignored, and it is the only place these values come from (`load_dotenv()` in `app/db.py`, `app/generator.py` and `app/answer.py`).
+Supply the variables below directly in your environment, or put them in a file named `.env` in the repo root. `.env` is git-ignored and is loaded by `python-dotenv`. If a variable is already set in the environment, that value takes precedence.
 
 ```
 # SQL Server
@@ -45,7 +60,7 @@ GEMINI_MODEL=<gemini-model-id>
 GOOGLE_API_KEY=<google-ai-studio-api-key>
 ```
 
-- `DB_SERVER` uses SQL Server's `host,port` form; `1433` is the port a Docker container publishes by default.
+- `DB_SERVER` uses SQL Server's `host,port` form. If SQL Server runs in Docker and the app runs on the host, publish the container's port `1433` to the host (for a local-only demo, use `-p 127.0.0.1:1433:1433`). If you publish to a different host port, use that port in `DB_SERVER`.
 - `DB_USER` should be the read-only login from [Database](#database), not an admin account.
 - `GEMINI_MODEL` is passed straight to `ChatGoogleGenerativeAI`, so use a model id your key can call.
 - `GOOGLE_API_KEY` is read by `langchain-google-genai`, not by this code; `GEMINI_API_KEY` works as a fallback name.
