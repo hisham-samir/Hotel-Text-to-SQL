@@ -1,5 +1,4 @@
 import re
-
 from app.schema import get_schema
 
 BANNED_KEYWORDS = [
@@ -10,7 +9,8 @@ BANNED_KEYWORDS = [
 BANNED_PATTERN = re.compile(r"\b(" + "|".join(BANNED_KEYWORDS) + r")\b")
 
 COMMENT_PATTERN = re.compile(r"--[^\n]*|/\*.*?\*/", re.DOTALL)
-STRING_PATTERN = re.compile(r"'(?:[^']|'')*'")
+# SQL Server permits an N prefix on Unicode string literals.
+STRING_PATTERN = re.compile(r"(?:(?<!\w)N)?'(?:[^']|'')*'")
 
 KEYWORDS = {
     "SELECT", "FROM", "JOIN", "INNER", "LEFT", "RIGHT", "FULL", "OUTER", "CROSS", "ON",
@@ -30,6 +30,7 @@ TABLE_REF_PATTERN = re.compile(
 COLUMN_REF_PATTERN = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b")
 IDENT_PATTERN = re.compile(r"\b([A-Za-z_]\w*)\b")
 SELECT_ALIAS_PATTERN = re.compile(r"\bAS\s+([A-Za-z_]\w*)", re.IGNORECASE)
+SPACED_BRACKET_ALIAS_PATTERN = re.compile(r"(\bAS\s+)\[\w+(?: +\w+)+\]", re.IGNORECASE)
 CTE_PATTERN = re.compile(r"(?:\bWITH\b|,)\s*([A-Za-z_]\w*)\s+AS\s*\(", re.IGNORECASE)
 DERIVED_ALIAS_PATTERN = re.compile(r"\)\s+(?:AS\s+)?([A-Za-z_]\w*)", re.IGNORECASE)
 
@@ -82,6 +83,8 @@ def check_tables(code, schema):
     return bad
 
 def check_columns(code, schema):
+    # Ignore explicit display aliases here only; the earlier SQL checks still see them.
+    code = SPACED_BRACKET_ALIAS_PATTERN.sub(r"\1", code)
     schema = _normalise(schema)
     tables = {table: table for table in schema}
     all_columns = _all_columns(schema)
