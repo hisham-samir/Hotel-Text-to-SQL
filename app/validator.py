@@ -21,6 +21,7 @@ KEYWORDS = {
     "COUNT", "SUM", "AVG", "MIN", "MAX", "CAST", "CONVERT", "ROUND", "DATEPART",
     "GETDATE", "ISNULL", "COALESCE", "ROW_NUMBER", "LEN", "UPPER", "LOWER", "YEAR",
     "MONTH", "DAY", "INT", "DECIMAL", "VARCHAR", "NVARCHAR", "DATE", "FLOAT",
+    "COUNT_BIG", "DATEDIFF", "DATEDIFF_BIG", "DATEADD", "DATENAME", "DATETRUNC", "DATE_BUCKET",
 }
 
 TABLE_REF_PATTERN = re.compile(
@@ -34,11 +35,46 @@ SPACED_BRACKET_ALIAS_PATTERN = re.compile(r"(\bAS\s+)\[\w+(?: +\w+)+\]", re.IGNO
 CTE_PATTERN = re.compile(r"(?:\bWITH\b|,)\s*([A-Za-z_]\w*)\s+AS\s*\(", re.IGNORECASE)
 DERIVED_ALIAS_PATTERN = re.compile(r"\)\s+(?:AS\s+)?([A-Za-z_]\w*)", re.IGNORECASE)
 
+CLAUSE_TOKEN_PATTERN = re.compile(r'\[(?:[^\]]|\]\])*\]|"(?:[^"]|"")*"|\w+|[(),]')
+FROM_END = {"SELECT", "WHERE", "GROUP", "HAVING", "ORDER", "UNION", "EXCEPT", "INTERSECT", "OPTION", "FOR"}
+COUNT_STAR_PATTERN = re.compile(r"\bCOUNT(?:_BIG)?\s*\(\s*\*\s*\)", re.IGNORECASE)
+OUTPUT_STAR_PATTERN = re.compile(
+    r"\.\s*\*|\*(?=\s*(?:[,)]|$|\b(?:FROM|WHERE|GROUP|HAVING|ORDER|UNION|EXCEPT|INTERSECT|OPTION|FOR)\b))",
+    re.IGNORECASE,
+)
+DATEPART_ARG_PATTERN = re.compile(
+    r"(\b(?:DATEADD|DATEDIFF(?:_BIG)?|DATEPART|DATENAME|DATETRUNC|DATE_BUCKET)\s*\(\s*)"
+    r"(?:year|yy|yyyy|quarter|qq|q|month|mm|m|dayofyear|dy|y|day|dd|d|week|wk|ww|"
+    r"weekday|dw|w|hour|hh|minute|mi|n|second|ss|s|millisecond|ms|microsecond|mcs|"
+    r"nanosecond|ns|tzoffset|tz|iso_week|isowk|isoww)(?=\s*,)",
+    re.IGNORECASE,
+)
+
 
 def mask_code(sql):
     sql = COMMENT_PATTERN.sub(" ", sql)
     sql = STRING_PATTERN.sub("''", sql)
     return sql
+
+
+def has_comma_join(code):
+    # Track FROM separately at each parenthesis depth. A comma inside a function
+    # or a SELECT list is not a comma between data sources.
+    in_from = [False]
+    for match in CLAUSE_TOKEN_PATTERN.finditer(code):
+        token = match.group().upper()
+        if token == "(":
+            in_from.append(False)
+        elif token == ")":
+            if len(in_from) > 1:
+                in_from.pop()
+        elif token == "FROM":
+            in_from[-1] = True
+        elif token in FROM_END:
+            in_from[-1] = False
+        elif token == "," and in_from[-1]:
+            return True
+    return False
 
 
 def _normalise(schema):
@@ -83,8 +119,9 @@ def check_tables(code, schema):
     return bad
 
 def check_columns(code, schema):
-    # Ignore explicit display aliases here only; the earlier SQL checks still see them.
+    # Ignore these only during the column-name scan, not the safety checks above it.
     code = SPACED_BRACKET_ALIAS_PATTERN.sub(r"\1", code)
+    code = DATEPART_ARG_PATTERN.sub(r"\1", code)
     schema = _normalise(schema)
     tables = {table: table for table in schema}
     all_columns = _all_columns(schema)
@@ -139,6 +176,10 @@ def validate_sql(sql, schema=None):
         return False, "SQL query contains banned keywords.", None
     if ";" in code:
         return False, "SQL query must not contain semicolons.", None
+    if has_comma_join(code):
+        return False, "Comma joins are not allowed. Use an explicit JOIN.", None
+    if OUTPUT_STAR_PATTERN.search(COUNT_STAR_PATTERN.sub("0", code)):
+        return False, "Wildcard columns are not allowed. List the columns explicitly.", None
 
     schema = schema if schema is not None else get_schema()
 
