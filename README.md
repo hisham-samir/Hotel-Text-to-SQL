@@ -116,7 +116,6 @@ With the environment active, from the repo root:
 ```
 python -m app.db                # connect + read-only check
 python -m app.schema            # the columns and values the model is allowed to see
-python test_llm.py              # one Gemini call, no database needed
 python -m app.generator         # question -> SQL only
 python -m app.answer            # rows -> Arabic answer, no database needed
 streamlit run app/ui.py         # the full app
